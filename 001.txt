@@ -1,0 +1,383 @@
+docker run -d --name build-agent --network final-project-network --restart unless-stopped -e JENKINS_URL=http://cicd-jenkins:8080 -e JENKINS_AGENT_NAME=Build-Agent -e JENKINS_SECRET=c3fe79ecd21e8b965892819a92137d35db7fcd4dcb115aaf76598bd9bfaa1f5a -e JENKINS_WEB_SOCKET=true -e JENKINS_AGENT_WORKDIR=/home/jenkins/agent jenkins/inbound-agent:latest
+
+
+docker run -d --name deploy-agent --network final-project-network --restart unless-stopped -e JENKINS_URL=http://final-jenkins-controller:8080 -e JENKINS_AGENT_NAME=Deploy-Agent -e JENKINS_SECRET=e718eb67b3f13b6d38f845a941d8f739e0aabb5c05b3ce28ad807f833bce74c9 -e JENKINS_WEB_SOCKET=true -e JENKINS_AGENT_WORKDIR=/home/jenkins/agent jenkins/inbound-agent:latest
+
+
+
+PS C:\Users\Nithin N> cd ../..
+PS C:\> mkdir C:\Final-Jenkins-Project
+
+
+    Directory: C:\
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d-----        07-12-2026     01:26                Final-Jenkins-Project
+
+
+PS C:\> cd C:\Final-Jenkins-Project
+PS C:\Final-Jenkins-Project> mkdir application
+
+
+    Directory: C:\Final-Jenkins-Project
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d-----        07-12-2026     01:26                application
+
+
+PS C:\Final-Jenkins-Project> notepad index.html
+
+PS C:\Final-Jenkins-Project> git init
+Initialized empty Git repository in C:/Final-Jenkins-Project/.git/
+PS C:\Final-Jenkins-Project> git branch -M main
+PS C:\Final-Jenkins-Project> git add .
+PS C:\Final-Jenkins-Project> git commit -m "Initial commit - Middleware website"
+[main (root-commit) 0c76e8c] Initial commit - Middleware website
+ 1 file changed, 38 insertions(+)
+ create mode 100644 index.html
+PS C:\Final-Jenkins-Project> git remote add origin https://github.com/veereshharihar9731/final-jenkins-cicd-project.git
+PS C:\Final-Jenkins-Project> git push -u origin main
+To https://github.com/veereshharihar9731/final-jenkins-cicd-project.git
+ ! [rejected]        main -> main (fetch first)
+error: failed to push some refs to 'https://github.com/veereshharihar9731/final-jenkins-cicd-project.git'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally. This is usually caused by another repository pushing to
+hint: the same ref. If you want to integrate the remote changes, use
+hint: 'git pull' before pushing again.
+hint: See the 'Note about fast-forwards' in 'git push --help' for details.
+PS C:\Final-Jenkins-Project> git pull --rebase origin main
+remote: Enumerating objects: 3, done.
+remote: Counting objects: 100% (3/3), done.
+remote: Compressing objects: 100% (2/2), done.
+remote: Total 3 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
+Unpacking objects: 100% (3/3), 926 bytes | 132.00 KiB/s, done.
+From https://github.com/veereshharihar9731/final-jenkins-cicd-project
+ * branch            main       -> FETCH_HEAD
+ * [new branch]      main       -> origin/main
+Successfully rebased and updated refs/heads/main.
+PS C:\Final-Jenkins-Project> git push -u origin main
+Enumerating objects: 4, done.
+Counting objects: 100% (4/4), done.
+Delta compression using up to 12 threads
+Compressing objects: 100% (3/3), done.
+Writing objects: 100% (3/3), 709 bytes | 709.00 KiB/s, done.
+Total 3 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
+To https://github.com/veereshharihar9731/final-jenkins-cicd-project.git
+   286fb66..e647fc1  main -> main
+branch 'main' set up to track 'origin/main'.
+PS C:\Final-Jenkins-Project>
+
+PS C:\Final-Jenkins-Project> git status
+On branch main
+Your branch is up to date with 'origin/main'.
+
+nothing to commit, working tree clean
+
+
+PS C:\Final-Jenkins-Project> docker network create final-cicd-network
+87e5231fd37b1626cfc45386125a31b43b45c0a8855120825445b133aed343a3
+PS C:\Final-Jenkins-Project> docker volume create final-jenkins-home
+final-jenkins-home
+PS C:\Final-Jenkins-Project> docker network ls
+NETWORK ID     NAME                 DRIVER    SCOPE
+d669b3371e48   bridge               bridge    local
+87e5231fd37b   final-cicd-network   bridge    local
+64cdccf23c55   host                 host      local
+b534dbd102b0   none                 null      local
+PS C:\Final-Jenkins-Project> docker volume ls
+DRIVER    VOLUME NAME
+local     final-jenkins-home
+
+
+PS C:\Final-Jenkins-Project> docker run -d --name final-jenkins-controller --network final-cicd-network --restart unless-stopped -p 8081:8080 -p 50001:50000 -v final-jenkins-home:/var/jenkins_home jenkins/jenkins:lts-jdk21
+Unable to find image 'jenkins/jenkins:lts-jdk21' locally
+lts-jdk21: Pulling from jenkins/jenkins
+79c032990002: Pull complete
+2118bec983ee: Pull complete
+dd87087cb197: Pull complete
+ca840ec633ac: Pull complete
+148574c5c1ad: Pull complete
+071cbf5e24b4: Pull complete
+45d5f38eebe7: Pull complete
+45aa6e0a51af: Pull complete
+e4abba0072b0: Pull complete
+a6dd1c05fbba: Pull complete
+693ec166f2a9: Pull complete
+910e8e656100: Pull complete
+44136fa355b3: Download complete
+8550dbebcb2e: Download complete
+Digest: sha256:161ec15b027ea80911256552191034bf2aaede1aa39dd06ca1fef60d9b585be5
+Status: Downloaded newer image for jenkins/jenkins:lts-jdk21
+bb21b912308c19fc7b4b2c3dc0441143a417579fe49458838fcd85c7bdcb89ce
+PS C:\Final-Jenkins-Project>
+
+
+PS C:\Final-Jenkins-Project> docker exec final-jenkins-controller cat /var/jenkins_home/secrets/initialAdminPassword
+f2629466ee6a4764a17e1860d56b6e37
+
+PS C:\Final-Jenkins-Project> docker run -d --name build-agent --network final-cicd-network --restart unless-stopped -e JENKINS_URL=http://final-jenkins-controller:8080 -e JENKINS_AGENT_NAME=Build-Agent -e JENKINS_SECRET=9852cbf627d8d48541a9657ad84d5b6a30599b11d84f6677877c4a6a64b85244 -e JENKINS_WEB_SOCKET=true -e JENKINS_AGENT_WORKDIR=/home/jenkins/agent jenkins/inbound-agent:latest
+Unable to find image 'jenkins/inbound-agent:latest' locally
+latest: Pulling from jenkins/inbound-agent
+d1590cbcb325: Pull complete
+4f4fb700ef54: Pull complete
+26c307b5e35a: Pull complete
+f3ebb3e52fd6: Pull complete
+259a0f6e99aa: Pull complete
+94356cf0110e: Pull complete
+9282baacac4d: Pull complete
+27301b7faba6: Pull complete
+2ca6a112dcac: Pull complete
+62aa9f8ad000: Pull complete
+390eae75c5f7: Pull complete
+83cba3fae143: Download complete
+Digest: sha256:f049411749dda6fe6fb4693458f9da6fadc8dd54f9fd52afa687db28b14fe322
+Status: Downloaded newer image for jenkins/inbound-agent:latest
+a3853df3e38c94f638d73769594c3c7243cf80de1f421ee8b6c7594059df54e6
+PS C:\Final-Jenkins-Project>
+
+PS C:\Final-Jenkins-Project> docker run -d --name test-agent --network final-cicd-network --restart unless-stopped -e JENKINS_URL=http://final-jenkins-controller:8080 -e JENKINS_AGENT_NAME=Test-Agent -e JENKINS_SECRET=dba68c77f1917560eb64ccfa3f57bf11fa69d50c7461e33b0e9f38d9209d278e  -e JENKINS_WEB_SOCKET=true -e JENKINS_AGENT_WORKDIR=/home/jenkins/agent jenkins/inbound-agent:latest
+65450d6c448f3f5a0827916641ef3fc0e8685e6b4b8dd33782b157a02a15f3b6
+
+PS C:\Final-Jenkins-Project> docker run -d --name deploy-agent --network final-cicd-network --restart unless-stopped -e JENKINS_URL=http://final-jenkins-controller:8080 -e JENKINS_AGENT_NAME=Deploy-Agent -e JENKINS_SECRET=6025a36de57be2a2d60d3eeeafcd23d97ddb82879fd0648f7c547566f122ded0 -e JENKINS_WEB_SOCKET=true -e JENKINS_AGENT_WORKDIR=/home/jenkins/agent jenkins/inbound-agent:latest
+928e855ab2ac2d5fe1fdfbbae3f5bbbde9dafe72a836bb53a92146f6c3aaa0a0
+PS C:\Final-Jenkins-Project> docker ps
+CONTAINER ID   IMAGE                          COMMAND                  CREATED          STATUS          PORTS                                                                                          NAMES
+928e855ab2ac   jenkins/inbound-agent:latest   "/usr/local/bin/jenk…"   4 seconds ago    Up 4 seconds                                                                                                   deploy-agent
+65450d6c448f   jenkins/inbound-agent:latest   "/usr/local/bin/jenk…"   53 seconds ago   Up 53 seconds                                                                                                  test-agent
+a3853df3e38c   jenkins/inbound-agent:latest   "/usr/local/bin/jenk…"   3 minutes ago    Up 3 minutes                                                                                                   build-agent
+bb21b912308c   jenkins/jenkins:lts-jdk21      "/usr/bin/tini -- /u…"   9 minutes ago    Up 9 minutes    0.0.0.0:8081->8080/tcp, [::]:8081->8080/tcp, 0.0.0.0:50001->50000/tcp, [::]:50001->50000/tcp   final-jenkins-controller
+
+
+
+PS C:\Final-Jenkins-Project> docker volume create final-website-data
+final-website-data
+PS C:\Final-Jenkins-Project> docker volume ls
+DRIVER    VOLUME NAME
+local     1ca58c3f22671284679d7c01d8b1ae64ac7ad908834b81c7b0f185bef1d80860
+local     7cfd7678015b1730949fe561f2f8586b7022b3a0a41865d40e471128bbb7fa09
+local     95b962ca5435079f0c93f7889d45645416f7388852d41b7bb8ecfddbbb236b74
+local     25427489c81ac50220dbd37b0bbb2a578f15ae0b89bff0adb3eb8adb67bac838
+local     d9970205d1d66d9e12d87f33f5c65422106f390cd888eb0b2d5188261cbb1ebd
+local     e5d0139ce696b517e5e9e2bd751690a4d6f90606459aa50256892d11e8d3e0ff
+local     final-jenkins-home
+local     final-website-data
+PS C:\Final-Jenkins-Project> docker run -d --name final-nginx-server --network final-cicd-network --restart unless-stopped -p 8082:80 -v final-website-data:/usr/share/nginx/html nginx:alpine
+Unable to find image 'nginx:alpine' locally
+alpine: Pulling from library/nginx
+e5f8fe67c1e1: Pull complete
+3623869d224d: Pull complete
+272cbe758287: Pull complete
+fbbe454312b9: Pull complete
+e9820988621b: Pull complete
+85b05bfd25bc: Pull complete
+96001c9779a1: Pull complete
+881fc932939e: Pull complete
+3872ed807ade: Download complete
+d970fb760bb2: Download complete
+Digest: sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
+Status: Downloaded newer image for nginx:alpine
+905ad525927130384a05c4f1898c34783621d67fff481aaee6208351a36d9aee
+PS C:\Final-Jenkins-Project> docker ps
+CONTAINER ID   IMAGE                          COMMAND                  CREATED              STATUS              PORTS                                                                                          NAMES
+905ad5259271   nginx:alpine                   "/docker-entrypoint.…"   1 second ago         Up 1 second         0.0.0.0:8082->80/tcp, [::]:8082->80/tcp                                                        final-nginx-server
+928e855ab2ac   jenkins/inbound-agent:latest   "/usr/local/bin/jenk…"   About a minute ago   Up About a minute                                                                                                  deploy-agent
+65450d6c448f   jenkins/inbound-agent:latest   "/usr/local/bin/jenk…"   2 minutes ago        Up 2 minutes                                                                                                       test-agent
+a3853df3e38c   jenkins/inbound-agent:latest   "/usr/local/bin/jenk…"   4 minutes ago        Up 4 minutes                                                                                                       build-agent
+bb21b912308c   jenkins/jenkins:lts-jdk21      "/usr/bin/tini -- /u…"   10 minutes ago       Up 10 minutes       0.0.0.0:8081->8080/tcp, [::]:8081->8080/tcp, 0.0.0.0:50001->50000/tcp, [::]:50001->50000/tcp   final-jenkins-controller
+PS C:\Final-Jenkins-Project>
+
+open in browser http://localhost:8082/
+
+
+
+
+PS C:\Final-Jenkins-Project> docker rm -f deploy-agent
+deploy-agent
+PS C:\Final-Jenkins-Project> docker run -d --name deploy-agent --network final-cicd-network --restart unless-stopped -v final-website-data:/usr/share/nginx/html -e JENKINS_URL=http://final-jenkins-controller:8080 -e JENKINS_AGENT_NAME=Deploy-Agent -e JENKINS_SECRET=6025a36de57be2a2d60d3eeeafcd23d97ddb82879fd0648f7c547566f122ded0 -e JENKINS_WEB_SOCKET=true -e JENKINS_AGENT_WORKDIR=/home/jenkins/agent jenkins/inbound-agent:latest
+1e426de38c53d3fbbf8aba11180aca22720c236c30e6705a074e8fbbe765c254
+PS C:\Final-Jenkins-Project> docker inspect deploy-agent --format '{{json .Mounts}}'
+[{"Type":"volume","Name":"a39def4ab57f22224690aceb146cef944fdea52e54725b0c89dcfdde8c0dccaf","Source":"/var/lib/docker/volumes/a39def4ab57f22224690aceb146cef944fdea52e54725b0c89dcfdde8c0dccaf/_data","Destination":"/home/jenkins/.jenkins","Driver":"local","Mode":"","RW":true,"Propagation":""},{"Type":"volume","Name":"87b117350bfbc08f6f2f6f95372d13efaa803ceeccbabdd792ad7673467bc63a","Source":"/var/lib/docker/volumes/87b117350bfbc08f6f2f6f95372d13efaa803ceeccbabdd792ad7673467bc63a/_data","Destination":"/home/jenkins/agent","Driver":"local","Mode":"","RW":true,"Propagation":""},{"Type":"volume","Name":"final-website-data","Source":"/var/lib/docker/volumes/final-website-data/_data","Destination":"/usr/share/nginx/html","Driver":"local","Mode":"z","RW":true,"Propagation":""}]
+PS C:\Final-Jenkins-Project> docker exec deploy-agent sh -c "touch /usr/share/nginx/html/test.txt && ls -l /usr/share/nginx/html"
+touch: cannot touch '/usr/share/nginx/html/test.txt': Permission denied
+PS C:\Final-Jenkins-Project> docker exec deploy-agent id
+uid=1000(jenkins) gid=1000(jenkins) groups=1000(jenkins)
+PS C:\Final-Jenkins-Project> docker run --rm -v final-website-data:/data alpine:latest sh -c "chown -R 1000:1000 /data && chmod -R u+rwX,go+rX /data"
+Unable to find image 'alpine:latest' locally
+latest: Pulling from library/alpine
+916b0eb93fde: Pull complete
+06dcde07a92d: Download complete
+468952b8c753: Download complete
+Digest: sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+Status: Downloaded newer image for alpine:latest
+PS C:\Final-Jenkins-Project> docker exec deploy-agent sh -c "touch /usr/share/nginx/html/test.txt && ls -l /usr/share/nginx/html"
+total 8
+-rw-r--r-- 1 jenkins jenkins 497 Nov 19 19:39 50x.html
+-rw-r--r-- 1 jenkins jenkins 896 Nov 19 19:39 index.html
+-rw-r--r-- 1 jenkins jenkins   0 Dec  6 20:19 test.txt
+PS C:\Final-Jenkins-Project> curl.exe -I http://localhost:8082/test.txt
+HTTP/1.1 200 OK
+Server: nginx/1.31.10
+Date: Sun, 06 Dec 2026 20:19:28 GMT
+Content-Type: text/plain
+Content-Length: 0
+Last-Modified: Sun, 06 Dec 2026 20:19:12 GMT
+Connection: keep-alive
+ETag: "6b15c340-0"
+Accept-Ranges: bytes
+
+PS C:\Final-Jenkins-Project> docker exec deploy-agent rm /usr/share/nginx/html/test.txt
+PS C:\Final-Jenkins-Project> docker exec deploy-agent ls -l /usr/share/nginx/html
+total 8
+-rw-r--r-- 1 jenkins jenkins 497 Nov 19 19:39 50x.html
+-rw-r--r-- 1 jenkins jenkins 896 Nov 19 19:39 index.html
+PS C:\Final-Jenkins-Project> notepad Jenkinsfile
+PS C:\Final-Jenkins-Project> ls
+
+
+    Directory: C:\Final-Jenkins-Project
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d-----        07-12-2026     01:32                application
+-a----        07-12-2026     01:30             71 README.md
+
+
+PS C:\Final-Jenkins-Project> notepad Jenkinsfile
+PS C:\Final-Jenkins-Project> ls
+
+
+    Directory: C:\Final-Jenkins-Project
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d-----        07-12-2026     01:32                application
+-a----        07-12-2026     01:50           2386 Jenkinsfile.txt
+-a----        07-12-2026     01:30             71 README.md
+
+
+PS C:\Final-Jenkins-Project> Rename-Item Jenkinsfile.txt Jenkinsfile
+PS C:\Final-Jenkins-Project> ls
+
+
+    Directory: C:\Final-Jenkins-Project
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d-----        07-12-2026     01:32                application
+-a----        07-12-2026     01:50           2386 Jenkinsfile
+-a----        07-12-2026     01:30             71 README.md
+
+
+PS C:\Final-Jenkins-Project> git status
+On branch main
+Your branch is up to date with 'origin/main'.
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+        Jenkinsfile
+
+nothing added to commit but untracked files present (use "git add" to track)
+PS C:\Final-Jenkins-Project> git add .
+PS C:\Final-Jenkins-Project> git commit -m "Add Jenkins CI CD pipeline"
+[main bec11f0] Add Jenkins CI CD pipeline
+ 1 file changed, 103 insertions(+)
+ create mode 100644 Jenkinsfile
+PS C:\Final-Jenkins-Project> git push origin main
+Enumerating objects: 4, done.
+Counting objects: 100% (4/4), done.
+Delta compression using up to 12 threads
+Compressing objects: 100% (3/3), done.
+Writing objects: 100% (3/3), 924 bytes | 92.00 KiB/s, done.
+Total 3 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
+To https://github.com/veereshharihar9731/final-jenkins-cicd-project.git
+   d7cb833..bec11f0  main -> main
+   
+PS C:\Final-Jenkins-Project> docker run -d --name deploy-agent --network final-cicd-network --restart unless-stopped -v final-website-data:/usr/share/nginx/html -e JENKINS_URL=http://final-jenkins-controller:8080 -e JENKINS_AGENT_NAME=Deploy-Agent -e JENKINS_SECRET=6025a36de57be2a2d60d3eeeafcd23d97ddb82879fd0648f7c547566f122ded0 -e JENKINS_WEB_SOCKET=true -e JENKINS_AGENT_WORKDIR=/home/jenkins/agent jenkins/inbound-agent:latest
+1e426de38c53d3fbbf8aba11180aca22720c236c30e6705a074e8fbbe765c254
+PS C:\Final-Jenkins-Project> docker inspect deploy-agent --format '{{json .Mounts}}'
+[{"Type":"volume","Name":"a39def4ab57f22224690aceb146cef944fdea52e54725b0c89dcfdde8c0dccaf","Source":"/var/lib/docker/volumes/a39def4ab57f22224690aceb146cef944fdea52e54725b0c89dcfdde8c0dccaf/_data","Destination":"/home/jenkins/.jenkins","Driver":"local","Mode":"","RW":true,"Propagation":""},{"Type":"volume","Name":"87b117350bfbc08f6f2f6f95372d13efaa803ceeccbabdd792ad7673467bc63a","Source":"/var/lib/docker/volumes/87b117350bfbc08f6f2f6f95372d13efaa803ceeccbabdd792ad7673467bc63a/_data","Destination":"/home/jenkins/agent","Driver":"local","Mode":"","RW":true,"Propagation":""},{"Type":"volume","Name":"final-website-data","Source":"/var/lib/docker/volumes/final-website-data/_data","Destination":"/usr/share/nginx/html","Driver":"local","Mode":"z","RW":true,"Propagation":""}]
+PS C:\Final-Jenkins-Project> docker exec deploy-agent sh -c "touch /usr/share/nginx/html/test.txt && ls -l /usr/share/nginx/html"
+touch: cannot touch '/usr/share/nginx/html/test.txt': Permission denied
+PS C:\Final-Jenkins-Project> docker exec deploy-agent id
+uid=1000(jenkins) gid=1000(jenkins) groups=1000(jenkins)
+PS C:\Final-Jenkins-Project> docker run --rm -v final-website-data:/data alpine:latest sh -c "chown -R 1000:1000 /data && chmod -R u+rwX,go+rX /data"
+Unable to find image 'alpine:latest' locally
+latest: Pulling from library/alpine
+916b0eb93fde: Pull complete
+06dcde07a92d: Download complete
+468952b8c753: Download complete
+Digest: sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+Status: Downloaded newer image for alpine:latest
+PS C:\Final-Jenkins-Project> docker exec deploy-agent sh -c "touch /usr/share/nginx/html/test.txt && ls -l /usr/share/nginx/html"
+total 8
+-rw-r--r-- 1 jenkins jenkins 497 Nov 19 19:39 50x.html
+-rw-r--r-- 1 jenkins jenkins 896 Nov 19 19:39 index.html
+-rw-r--r-- 1 jenkins jenkins   0 Dec  6 20:19 test.txt
+PS C:\Final-Jenkins-Project> curl.exe -I http://localhost:8082/test.txt
+HTTP/1.1 200 OK
+Server: nginx/1.31.10
+Date: Sun, 06 Dec 2026 20:19:28 GMT
+Content-Type: text/plain
+Content-Length: 0
+Last-Modified: Sun, 06 Dec 2026 20:19:12 GMT
+Connection: keep-alive
+ETag: "6b15c340-0"
+Accept-Ranges: bytes
+
+PS C:\Final-Jenkins-Project> docker exec deploy-agent rm /usr/share/nginx/html/test.txt
+PS C:\Final-Jenkins-Project> docker exec deploy-agent ls -l /usr/share/nginx/html
+total 8
+-rw-r--r-- 1 jenkins jenkins 497 Nov 19 19:39 50x.html
+-rw-r--r-- 1 jenkins jenkins 896 Nov 19 19:39 index.html
+PS C:\Final-Jenkins-Project> notepad Jenkinsfile
+PS C:\Final-Jenkins-Project> ls
+
+
+    Directory: C:\Final-Jenkins-Project
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d-----        07-12-2026     01:32                application
+-a----        07-12-2026     01:30             71 README.md
+
+
+PS C:\Final-Jenkins-Project> notepad Jenkinsfile
+PS C:\Final-Jenkins-Project> ls
+
+
+    Directory: C:\Final-Jenkins-Project
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d-----        07-12-2026     01:32                application
+-a----        07-12-2026     01:50           2386 Jenkinsfile.txt
+-a----        07-12-2026     01:30             71 README.md
+ngrok                                                                                                                                       (Ctrl+C to quit)
+
+Connect ngrok x Claude claude.ai/directory/ngrok-mcp
+
+Session Status                online
+Account                       Veeresh Harihar (Plan: Free)
+Version                       3.39.11-msix-stable
+Region                        India (in)
+Latency                       30ms
+Web Interface                 http://127.0.0.1:4040
+Forwarding                    https://18b8-2402-e280-21c6-4aa-3d71-ec71-31d5-6cda.ngrok-free.app -> http://localhost:8081
+
+Connections                   ttl     opn     rt1     rt5     p50     p90
+                              2       0       0.02    0.01    30.26   30.46
+
+HTTP Requests
+-------------
+
+01:58:07.841 IST POST /github-webhook/          200 OK
+01:56:30.438 IST POST /github-webhook/          200 OK
