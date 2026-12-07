@@ -1,0 +1,479 @@
+Step 1. Create the Flask Todo application
+Project directory
+mkdir "$HOME\Downloads\TODO"
+cd "$HOME\Downloads\TODO"
+
+
+Create this folder structure:
+TODO/
+│
+├── app.py
+├── requirements.txt
+├── Dockerfile
+├── Jenkinsfile
+├── .gitignore
+├── .dockerignore
+├── todo.db
+│
+└── templates/
+    └── home.html
+
+
+Your application uses Flask and Flask-SQLAlchemy.
+
+requirements.txt
+Flask==3.1.1
+Flask-SQLAlchemy==3.1.1
+gunicorn==23.0.0
+
+
+Important app.py configuration
+
+Your database location:
+database_path = os.environ.get(    "DATABASE_PATH",    "/app/data/todo.db")
+
+
+
+Your health-check endpoint:
+@app.route("/health")def health():    return {"status": "healthy"}, 200
+
+
+
+Your database initialization:
+with app.app_context():    db.create_all()
+
+
+
+Your application listens on:
+app.run(host="0.0.0.0", port=5000, debug=False)
+
+
+
+Step 2. Containerize the application using Docker
+Create a file named Dockerfile.
+FROM python:3.12-slim
+
+WORKDIR /app
+
+COPY requirements.txt .
+
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY app.py .
+COPY templates/ ./templates/
+
+RUN mkdir -p /app/data
+
+ENV DATABASE_PATH=/app/data/todo.db
+ENV PYTHONUNBUFFERED=1
+
+EXPOSE 5000
+
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "app:app"]
+
+
+Build the Docker image:
+docker build -t todo-application:1.0 .
+
+
+Check the image:
+docker images
+
+
+Run the container with persistent storage:
+docker run -d --name todo-app -p 2001:5000 -v todo-data:/app/data todo-application:1.0
+
+
+Check the container:
+docker ps
+
+
+Test the application:
+curl.exe http://localhost:2001/health
+
+
+Expected response:
+{"status":"healthy"}
+
+
+Step 3. Configure persistent SQLite database storage
+This is important because deleting a Docker container should not delete your Todo records.
+
+Check the Docker volume:
+docker volume ls
+
+
+Inspect the volume:
+docker volume inspect todo-data
+
+
+Copy the database from the container to your Windows project:
+docker stop todo-app
+docker cp todo-app:/app/data/todo.db .\todo.db
+docker start todo-app
+
+
+Create .gitignore:
+todo.db
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+
+
+Create .dockerignore:
+.git
+.gitignore
+__pycache__
+*.pyc
+.venv
+venv
+todo.db
+
+
+Why two ignore files?
+- .gitignore prevents your database and local files from being committed to GitHub.
+- .dockerignore prevents unnecessary files from entering the Docker build context.
+Step 4. Upload the source code to GitHub
+Create a GitHub repository named TODO.
+
+In PowerShell:
+cd "$HOME\Downloads\TODO"
+
+
+Initialize Git:
+git init
+
+
+Set the main branch:
+git branch -M main
+
+
+Check files:
+git status
+
+
+Add files:
+git add .
+
+
+Commit:
+git commit -m "Initial Todo application"
+
+
+Connect GitHub:
+git remote add origin https://github.com/veereshharihar9731/TODO.git
+
+
+Push:
+git push -u origin main
+
+
+Verify:
+git remote -v
+
+
+Your repository:
+
+GitHub – TODO
+Step 5. Create Jenkins pipeline using three agents
+Your existing Jenkins setup:
+Agent	Label	Responsibility
+Flask-Build-Agent	flask-build	Build Docker image and push
+Flask-Test-Agent	flask-test	Test Docker image
+Flask-Deploy-Agent	flask-deploy	Deploy to EC2 through SSH
+
+Check your Docker containers:
+docker ps
+
+
+Check Jenkins:
+
+http://localhost:8083
+
+Create a new Jenkins item:
+- Name: Todo-CICD-Pipeline
+- Type: Pipeline
+- Definition: Pipeline script from SCM
+- SCM: Git
+- Repository URL: https://github.com/veereshharihar9731/TODO.git
+- Branch: */main
+- Script Path: Jenkinsfile
+Create the following Jenkins credentials if they don't already exist:
+Credential ID	Purpose
+dockerhub-creds	Docker Hub authentication
+flask-ec2-ssh	SSH authentication to EC2
+
+Step 6. Build and test the Docker image through Jenkins
+Create your Jenkinsfile with the following pipeline.
+
+pipeline {
+    agent none
+
+    environment {
+        DOCKER_IMAGE = "veereshharihar/todo-application"
+        EC2_HOST = "3.107.178.25"
+        APP_PORT = "2001"
+    }
+
+    stages {
+
+        stage('Build Docker Image') {
+            agent {
+                label 'flask-build'
+            }
+
+            steps {
+                checkout scm
+
+                sh '''
+                    docker build -t ${DOCKER_IMAGE}:${BUILD_NUMBER} .
+                    docker save -o todo-image.tar ${DOCKER_IMAGE}:${BUILD_NUMBER}
+                '''
+
+                stash name: 'todo-image',
+                      includes: 'todo-image.tar'
+            }
+        }
+
+        stage('Test Docker Image') {
+            agent {
+                label 'flask-test'
+            }
+
+            steps {
+                unstash 'todo-image'
+
+                sh '''
+                    docker load -i todo-image.tar
+
+                    docker run --rm \
+                      ${DOCKER_IMAGE}:${BUILD_NUMBER} \
+                      python -c "
+from app import app
+client = app.test_client()
+assert client.get('/health').status_code == 200
+assert client.get('/').status_code == 200
+print('Todo application tests passed')
+"
+                '''
+            }
+        }
+
+        stage('Push to Docker Hub') {
+            agent {
+                label 'flask-build'
+            }
+
+            steps {
+                unstash 'todo-image'
+
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-creds',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_PASSWORD'
+                    )
+                ]) {
+                    sh '''
+                        docker load -i todo-image.tar
+
+                        echo "$DOCKER_PASSWORD" |
+                          docker login -u "$DOCKER_USER" --password-stdin
+
+                        docker push ${DOCKER_IMAGE}:${BUILD_NUMBER}
+
+                        docker logout
+                    '''
+                }
+            }
+        }
+
+        stage('Deploy to AWS EC2') {
+            agent {
+                label 'flask-deploy'
+            }
+
+            steps {
+                sshagent(credentials: ['flask-ec2-ssh']) {
+                    sh '''
+                        ssh -o StrictHostKeyChecking=no \
+                          jenkins-deploy@${EC2_HOST} "
+                            docker pull ${DOCKER_IMAGE}:${BUILD_NUMBER}
+
+                            docker rm -f todo-app || true
+
+                            docker run -d \
+                              --name todo-app \
+                              --restart unless-stopped \
+                              -p 0.0.0.0:${APP_PORT}:5000 \
+                              -v /opt/todo-app/data:/app/data \
+                              ${DOCKER_IMAGE}:${BUILD_NUMBER}
+                          "
+                    '''
+                }
+            }
+        }
+    }
+}
+
+
+
+Understand the important Jenkins commands:
+Command	Purpose
+docker build	Creates the Docker image
+docker save	Saves the image as a TAR file
+stash	Transfers the image between Jenkins agents
+unstash	Retrieves the transferred image
+docker load	Loads the image into another agent's Docker
+docker run --rm	Runs a temporary test container
+docker push	Uploads image to Docker Hub
+docker pull	Downloads image onto EC2
+sshagent	Uses Jenkins SSH credentials
+
+Notice that Push runs on flask-build because your Deploy Agent does not have the Docker CLI.
+Step 7. Push the Docker image to Docker Hub
+The Jenkinsfile handles this automatically.
+
+The equivalent manual Docker commands are:
+docker login
+
+
+Build:
+docker build -t veereshharihar/todo-application:1 .
+
+
+Push:
+docker push veereshharihar/todo-application:1
+
+
+Check your Docker Hub repository:
+
+Docker Hub – todo-application
+
+In your actual Jenkins deployment, the image tag is the Jenkins build number, such as 3, 4, or 5.
+Step 8. Prepare AWS EC2 for deployment
+Your EC2 server:
+- Public IP: 3.107.178.25
+- SSH user: ec2-user
+- Deployment user: jenkins-deploy
+- Application port: 2001
+Connect to EC2 from PowerShell:
+ssh -i "$HOME\Downloads\serverkeypair.pem" ec2-user@3.107.178.25
+
+
+Check Docker:
+docker --version
+
+
+Check containers:
+docker ps
+
+
+Create the Todo database directory:
+sudo mkdir -p /opt/todo-app/data
+
+
+Set ownership:
+sudo chown -R jenkins-deploy:jenkins-deploy /opt/todo-app
+
+
+Verify:
+ls -ld /opt/todo-app/data
+
+
+Verify Docker access using the deployment user from PowerShell:
+ssh -i "$HOME\Downloads\serverkeypair.pem" jenkins-deploy@3.107.178.25 "docker --version && docker ps"
+
+
+Step 9. Preserve the existing database on EC2
+Copy the local database to EC2.
+
+From PowerShell, inside the Downloads directory:
+scp -i "$HOME\Downloads\serverkeypair.pem" ".\TODO\todo.db" ec2-user@3.107.178.25:/tmp/todo.db
+
+
+Install the database at its permanent location:
+ssh -i "$HOME\Downloads\serverkeypair.pem" ec2-user@3.107.178.25 "sudo install -o jenkins-deploy -g jenkins-deploy -m 664 /tmp/todo.db /opt/todo-app/data/todo.db && sudo chown -R jenkins-deploy:jenkins-deploy /opt/todo-app && ls -lh /opt/todo-app/data"
+
+
+Expected output:
+-rw-rw-r--. 1 jenkins-deploy jenkins-deploy 8.0K todo.db
+
+
+Very important: Your Jenkinsfile uses:
+-v /opt/todo-app/data:/app/data
+
+
+This mounts the permanent EC2 database directory into the container.
+
+Therefore, removing and recreating the Todo container does not remove the database.
+
+Do not use docker volume prune or delete /opt/todo-app/data during deployments.
+Step 10. Configure AWS Security Group access
+Your EC2 Security Group needs these inbound rules:
+Type	Port	Source
+SSH	22	Your IP
+HTTP	80	0.0.0.0/0
+Custom TCP	2001	Your IP
+Custom TCP	5000	Your IP
+
+You added ports 2001 and 5000 through the AWS Console.
+
+For this project, using the AWS Console is fine. You can also automate security group changes with AWS CLI, but the Console is safer for your current setup.
+Final verification commands
+After Jenkins completes successfully, connect to EC2 and verify both containers:
+ssh -i "$HOME\Downloads\serverkeypair.pem" jenkins-deploy@3.107.178.25 "docker ps"
+
+
+Check Todo logs:
+ssh -i "$HOME\Downloads\serverkeypair.pem" jenkins-deploy@3.107.178.25 "docker logs --tail 50 todo-app"
+
+
+Check the health endpoint from EC2:
+ssh -i "$HOME\Downloads\serverkeypair.pem" ec2-user@3.107.178.25 "curl http://localhost:2001/health"
+
+
+Expected response:
+{"status":"healthy"}
+
+
+Check both applications from your browser:
+Flask Blog
+
+Running
+
+http://3.107.178.25:5000
+
+Todo Application
+
+Running
+
+http://3.107.178.25:2001
+
+
+Interview preparation: Explain your project
+You can explain the complete project in an interview like this:
+
+"I developed a Flask-based Todo application and containerized it using Docker. I maintained the source code in GitHub and configured a Jenkins declarative pipeline with three agents for build, testing, and deployment activities.
+
+The build agent creates the Docker image, the test agent validates the application using Flask test client and health-check endpoints, and the image is pushed to Docker Hub. Finally, the deploy agent connects to AWS EC2 through SSH, pulls the latest image, and deploys the container.
+
+For persistent storage, I configured a host-mounted SQLite database directory on EC2. This ensures that application data remains available even when the Docker container is recreated. I also configured AWS Security Group rules to allow access to the application."
+Your project checklist
+Project completion
+10/10 completed
+
+
+
+[x] Create Flask Todo application
+[x] Build Docker image
+[x] Configure persistent SQLite storage
+[x] Push source code to GitHub
+[x] Configure three Jenkins agents
+[x] Build and test image through Jenkins
+[x] Push image to Docker Hub
+[x] Prepare AWS EC2 and SSH access
+[x] Preserve database during deployment
+[x] Configure Security Group and verify browser access
